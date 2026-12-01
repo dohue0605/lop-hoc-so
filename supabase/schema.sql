@@ -40,3 +40,7 @@ create policy "users read own files and teachers read class files" on storage.ob
 create policy "users delete own files" on storage.objects for delete to authenticated using(bucket_id='submissions' and (storage.foldername(name))[1]=auth.uid()::text);
 -- Bảo mật vai trò: chỉ quản trị viên cấp role teacher bằng SQL sau khi xác minh giáo viên.
 -- update public.profiles set role='teacher' where id='UUID_NGUOI_DUNG';
+
+create or replace function public.handle_new_user() returns trigger language plpgsql security definer set search_path=public as $$ begin insert into public.profiles(id,full_name,role) values(new.id,coalesce(new.raw_user_meta_data->>'full_name',new.raw_user_meta_data->>'name',''), 'student') on conflict(id) do nothing; return new; end; $$;
+drop trigger if exists on_auth_user_created on auth.users;
+create trigger on_auth_user_created after insert on auth.users for each row execute function public.handle_new_user();
